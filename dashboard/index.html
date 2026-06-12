@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Income Hub</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --panel: #121a24;
+      --panel2: #182230;
+      --border: #243044;
+      --text: #e8eef7;
+      --muted: #8fa3bf;
+      --green: #3dd68c;
+      --amber: #f5b942;
+      --red: #f07178;
+      --blue: #6cb6ff;
+      --purple: #c792ea;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+      background: radial-gradient(1200px 600px at 10% -10%, #152033 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px 24px 40px;
+    }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 16px; flex-wrap: wrap; margin-bottom: 20px;
+    }
+    h1 { font-size: 1.35rem; font-weight: 650; letter-spacing: -0.02em; }
+    .sub { color: var(--muted); font-size: 0.85rem; margin-top: 4px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 12px; border-radius: 999px;
+      background: var(--panel2); border: 1px solid var(--border);
+      font-size: 0.8rem;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+    .dot.warn { background: var(--amber); }
+    .dot.off { background: var(--muted); }
+    .grid {
+      display: grid; gap: 14px;
+      grid-template-columns: repeat(12, 1fr);
+    }
+    .card {
+      background: linear-gradient(180deg, var(--panel2) 0%, var(--panel) 100%);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      box-shadow: 0 8px 30px rgba(0,0,0,.25);
+    }
+    .card h2 {
+      font-size: 0.78rem; text-transform: uppercase; letter-spacing: .08em;
+      color: var(--muted); margin-bottom: 12px;
+    }
+    .span-3 { grid-column: span 3; }
+    .span-4 { grid-column: span 4; }
+    .span-6 { grid-column: span 6; }
+    .span-8 { grid-column: span 8; }
+    .span-12 { grid-column: span 12; }
+    @media (max-width: 1100px) {
+      .span-3, .span-4, .span-6, .span-8 { grid-column: span 12; }
+    }
+    .stat { font-size: 1.65rem; font-weight: 700; letter-spacing: -0.03em; }
+    .stat small { font-size: .85rem; color: var(--muted); font-weight: 500; }
+    .label { color: var(--muted); font-size: .78rem; margin-top: 6px; }
+    table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; }
+    tr:hover td { background: rgba(255,255,255,.02); }
+    .tag {
+      display: inline-block; padding: 2px 8px; border-radius: 6px;
+      font-size: .72rem; font-weight: 600;
+    }
+    .tag.liq { background: rgba(240,113,120,.15); color: var(--red); }
+    .tag.watch { background: rgba(245,185,66,.15); color: var(--amber); }
+    .tag.paper { background: rgba(108,182,255,.15); color: var(--blue); }
+    .tag.ok { background: rgba(61,214,140,.15); color: var(--green); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .78rem; }
+    .addr { color: var(--blue); word-break: break-all; }
+    .chart-wrap { height: 260px; position: relative; }
+    .empty { color: var(--muted); font-size: .85rem; padding: 20px 0; text-align: center; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    .tab {
+      padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border);
+      background: transparent; color: var(--muted); cursor: pointer; font-size: .78rem;
+    }
+    .tab.active { color: var(--text); border-color: var(--blue); background: rgba(108,182,255,.1); }
+    .score-ring {
+      font-size: 2.2rem; font-weight: 800; letter-spacing: -0.04em;
+      background: linear-gradient(135deg, var(--green), var(--blue));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .lane {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 0; border-bottom: 1px solid var(--border); font-size: .82rem;
+    }
+    .lane:last-child { border-bottom: none; }
+    .check-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; font-size: .78rem; }
+    .check { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+    .check.on { color: var(--green); }
+    footer { margin-top: 18px; color: var(--muted); font-size: .75rem; text-align: center; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Income Hub</h1>
+      <div class="sub">Perp paper trading · Morpho liquidation watch · Phase 2 prep (no live capital)</div>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <div class="pill" id="mode-pill"><span class="dot warn"></span><span id="mode-text">Loading…</span></div>
+      <div class="pill mono" id="updated-at">—</div>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="card span-12">
+      <h2>Generational Wealth Track ($500 seed)</h2>
+      <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start">
+        <div>
+          <div class="score-ring" id="gen-score">—</div>
+          <div class="label">Capital-ready score / 100</div>
+          <div class="label" style="margin-top:8px" id="gen-phase">—</div>
+        </div>
+        <div style="flex:1;min-width:260px" id="gen-lanes"></div>
+        <div style="min-width:200px">
+          <div class="label" style="margin-bottom:8px">Suggested $500 split</div>
+          <div id="gen-allocation" class="mono" style="font-size:.78rem;line-height:1.6"></div>
+        </div>
+        <div style="min-width:220px">
+          <div class="label" style="margin-bottom:8px">Readiness checks</div>
+          <div class="check-grid" id="gen-checks"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card span-3">
+      <h2>Wallet (Phase 2)</h2>
+      <div class="stat" id="wallet-balance">—</div>
+      <div class="label">Base ETH · burner only</div>
+      <div style="margin-top:12px" class="mono addr" id="wallet-addr">—</div>
+      <div class="label" style="margin-top:8px" id="executor-status">Executor: —</div>
+    </div>
+    <div class="card span-3">
+      <h2>Perp Lab</h2>
+      <div class="stat" id="perp-runs">—</div>
+      <div class="label">Paper backtest runs saved</div>
+      <div style="margin-top:12px" class="stat" id="perp-best">—</div>
+      <div class="label">Best net return (recent)</div>
+    </div>
+    <div class="card span-3">
+      <h2>Morpho Watch</h2>
+      <div class="stat" id="liq-opp">—</div>
+      <div class="label">Liquidatable positions logged</div>
+      <div style="margin-top:12px" class="stat" id="liq-near">—</div>
+      <div class="label">Near-liquidation (HF ≤ 1.05)</div>
+    </div>
+    <div class="card span-3">
+      <h2>Chains Live</h2>
+      <div id="chain-scans" style="display:flex;flex-direction:column;gap:8px;font-size:.82rem"></div>
+    </div>
+
+    <div class="card span-8">
+      <h2>Perp Equity Curve (select run)</h2>
+      <div class="tabs" id="perp-tabs"></div>
+      <div class="chart-wrap"><canvas id="equity-chart"></canvas></div>
+    </div>
+    <div class="card span-4">
+      <h2>Perp Leaderboard</h2>
+      <div style="max-height:300px;overflow:auto">
+        <table>
+          <thead><tr><th>Strategy</th><th>Asset</th><th>Return</th><th>PF</th></tr></thead>
+          <tbody id="perp-table"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card span-6">
+      <h2>Morpho Opportunities</h2>
+      <div style="max-height:320px;overflow:auto">
+        <table>
+          <thead><tr><th>Chain</th><th>Pair</th><th>HF</th><th>Source</th></tr></thead>
+          <tbody id="opp-table"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card span-6">
+      <h2>Near Liquidation Watchlist</h2>
+      <div style="max-height:320px;overflow:auto">
+        <table>
+          <thead><tr><th>Chain</th><th>Pair</th><th>HF</th><th>Borrower</th></tr></thead>
+          <tbody id="watch-table"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card span-6">
+      <h2>Euler Activity (24h)</h2>
+      <div id="euler-panel" class="empty">No data</div>
+    </div>
+    <div class="card span-6">
+      <h2>Protocol Radar (niche lenders)</h2>
+      <div style="max-height:220px;overflow:auto">
+        <table>
+          <thead><tr><th>Protocol</th><th>Chain</th><th>TVL Δ 1d</th></tr></thead>
+          <tbody id="radar-table"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card span-4">
+      <h2>Morpho Supply Rewards</h2>
+      <div style="max-height:240px;overflow:auto">
+        <table>
+          <thead><tr><th>Vault</th><th>Chain</th><th>Total APR</th><th>TVL</th></tr></thead>
+          <tbody id="rewards-table"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card span-4">
+      <h2>Hyperliquid Funding</h2>
+      <div style="max-height:240px;overflow:auto">
+        <table>
+          <thead><tr><th>Asset</th><th>APR</th><th>Direction</th><th>Mark</th></tr></thead>
+          <tbody id="funding-table"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card span-4">
+      <h2>Perp OOS Gates</h2>
+      <div style="max-height:240px;overflow:auto">
+        <table>
+          <thead><tr><th>Experiment</th><th>Status</th><th>OOS PF</th></tr></thead>
+          <tbody id="oos-table"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <footer>Auto-refresh 30s · Data: <code>Trading stratagy claud</code> + <code>liquidation-watch</code> + <code>morpho-blue-liquidation-bot</code></footer>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let chart;
+    let perpRuns = [];
+
+    const fmtPct = (n) => n == null ? "—" : `${(n * 100).toFixed(1)}%`;
+    const fmtHF = (n) => n == null ? "—" : Number(n).toFixed(4);
+    const short = (a) => !a ? "—" : `${a.slice(0, 6)}…${a.slice(-4)}`;
+
+    async function fetchJson(path) {
+      const r = await fetch(path);
+      if (!r.ok) throw new Error(path);
+      return r.json();
+    }
+
+    function renderChainScans(scans) {
+      const el = $("chain-scans");
+      if (!scans.length) { el.innerHTML = '<div class="empty">No scan data — start monitors</div>'; return; }
+      const byChain = {};
+      scans.forEach(s => {
+        const k = s.chain || s.chainId;
+        if (!byChain[k] || s.ts > byChain[k].ts) byChain[k] = s;
+      });
+      el.innerHTML = Object.values(byChain).map(s => `
+        <div style="display:flex;justify-content:space-between;gap:8px">
+          <span><strong>${s.chain}</strong> <span class="tag ${s.liquidatableCount > 0 ? 'liq' : 'ok'}">${s.liquidatableCount} liq</span></span>
+          <span class="mono" style="color:var(--muted)">${s.nearLiquidationCount ?? 0} near</span>
+        </div>`).join("");
+    }
+
+    function renderPerpTable(runs) {
+      const tbody = $("perp-table");
+      if (!runs.length) { tbody.innerHTML = '<tr><td colspan="4" class="empty">No backtests yet — run explore</td></tr>'; return; }
+      const sorted = [...runs].sort((a,b) => (b.metrics?.net_return||0) - (a.metrics?.net_return||0));
+      tbody.innerHTML = sorted.slice(0, 12).map(r => `
+        <tr>
+          <td>${r.strategy}</td>
+          <td>${r.asset}<br><span class="mono" style="color:var(--muted)">${r.venue}</span></td>
+          <td>${fmtPct(r.metrics?.net_return)}</td>
+          <td>${(r.metrics?.profit_factor ?? 0).toFixed(2)}</td>
+        </tr>`).join("");
+      $("perp-best").textContent = fmtPct(sorted[0]?.metrics?.net_return);
+    }
+
+    function renderTabs(runs) {
+      const tabs = $("perp-tabs");
+      tabs.innerHTML = runs.slice(0, 8).map((r, i) =>
+        `<button class="tab ${i===0?'active':''}" data-run="${r.run_id}">${r.strategy} ${r.asset}</button>`
+      ).join("");
+      tabs.querySelectorAll(".tab").forEach(btn => {
+        btn.onclick = () => {
+          tabs.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+          btn.classList.add("active");
+          loadEquity(btn.dataset.run);
+        };
+      });
+      if (runs[0]) loadEquity(runs[0].run_id);
+    }
+
+    async function loadEquity(runId) {
+      const data = await fetchJson(`/api/perp/equity/${runId}`);
+      const labels = data.map(r => r.timestamp || r.time || r.index || "");
+      const values = data.map(r => Number(r.equity || r.Equity || r.value || 0));
+      if (chart) chart.destroy();
+      chart = new Chart($("equity-chart"), {
+        type: "line",
+        data: {
+          labels,
+          datasets: [{
+            label: "Equity ($)",
+            data: values,
+            borderColor: "#6cb6ff",
+            backgroundColor: "rgba(108,182,255,.12)",
+            fill: true,
+            tension: 0.2,
+            pointRadius: 0,
+            borderWidth: 2,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { maxTicksLimit: 6, color: "#8fa3bf" }, grid: { color: "#243044" } },
+            y: { ticks: { color: "#8fa3bf" }, grid: { color: "#243044" } },
+          },
+        },
+      });
+    }
+
+    function renderLiquidation(liq) {
+      $("liq-opp").textContent = liq.opportunities?.length ?? 0;
+      $("liq-near").textContent = liq.watches?.length ?? 0;
+      renderChainScans(liq.scans || []);
+
+      $("opp-table").innerHTML = (liq.opportunities || []).slice(0, 15).map(o => `
+        <tr>
+          <td>${o.chain}</td>
+          <td>${o.loanAsset}/${o.collateralAsset}</td>
+          <td><span class="tag liq">${fmtHF(o.healthFactor)}</span></td>
+          <td>${o.source || "—"}</td>
+        </tr>`).join("") || '<tr><td colspan="4" class="empty">None right now</td></tr>';
+
+      $("watch-table").innerHTML = (liq.watches || []).slice(0, 20).map(w => `
+        <tr>
+          <td>${w.chain}</td>
+          <td>${w.loanAsset}/${w.collateralAsset}</td>
+          <td><span class="tag watch">${fmtHF(w.healthFactor)}</span></td>
+          <td class="mono">${short(w.borrower)}</td>
+        </tr>`).join("") || '<tr><td colspan="4" class="empty">None</td></tr>';
+
+      const euler = liq.euler || [];
+      $("euler-panel").innerHTML = euler.length ? euler.map(e => `
+        <div style="margin-bottom:8px;font-size:.82rem">
+          <strong>${e.chain}</strong> — ${e.liquidationCount ?? 0} liq / 24h
+          <span style="color:var(--muted)"> · ${e.newSinceLastPoll ?? 0} new</span>
+        </div>`).join("") : '<div class="empty">No Euler scans in logs</div>';
+
+      $("radar-table").innerHTML = (liq.radar || []).map(r => `
+        <tr>
+          <td>${r.name || r.slug}</td>
+          <td>${r.chain || "—"}</td>
+          <td>${r.change1dPct != null ? `${r.change1dPct > 0 ? "+" : ""}${r.change1dPct.toFixed(1)}%` : "—"}</td>
+        </tr>`).join("") || '<tr><td colspan="3" class="empty">No movers</td></tr>';
+    }
+
+    function renderWallet(w) {
+      $("wallet-addr").textContent = w.address || "Not created";
+      $("wallet-balance").innerHTML = w.balanceEth != null
+        ? `${w.balanceEth.toFixed(5)} <small>ETH</small>`
+        : "0 <small>ETH</small>";
+      const exec = w.executorDeployed
+        ? `Executor deployed · ${short(w.executorAddress)}`
+        : "Executor not deployed yet";
+      $("executor-status").textContent = exec;
+    }
+
+    function renderGenerational(g) {
+      $("gen-score").textContent = `${g.capitalReadyScore ?? 0}`;
+      $("gen-phase").textContent = (g.phase || "").replace(/_/g, " ");
+      $("gen-lanes").innerHTML = (g.lanes || []).map(l => `
+        <div class="lane">
+          <span>${l.name}</span>
+          <span class="tag ${l.status === 'passed' || l.status === 'active' || l.status === 'ready' ? 'ok' : l.status === 'signal' ? 'watch' : 'paper'}">${l.status}</span>
+        </div>
+        <div class="mono" style="color:var(--muted);font-size:.72rem;margin:-4px 0 6px">${l.detail || ""}</div>
+      `).join("");
+      const a = g.allocation || {};
+      $("gen-allocation").innerHTML = [
+        ["Gas reserve", a.gas_reserve_usd],
+        ["Morpho supply", a.morpho_supply_usd],
+        ["HL micro (post-OOS)", a.hyperliquid_micro_usd],
+        ["Liq executor gas", a.liquidation_gas_usd],
+        ["Reserve", a.reserve_usd],
+      ].filter(([,v]) => v > 0).map(([k,v]) => `${k}: $${v}`).join("<br>") || "Run scanners + OOS gate first";
+
+      const labels = {
+        morpho_monitoring: "Morpho watch live",
+        rewards_scanner: "Rewards scanner",
+        funding_scanner: "Funding scanner",
+        burner_wallet: "Burner wallet",
+        private_key_configured: "Private key set",
+        executor_deployed: "Executor deployed",
+        wallet_funded: "Wallet funded",
+        oos_gate_passed: "OOS gate passed",
+        perp_backtests: "Perp backtests (3+)",
+        flash_loan_env: "Flash loan env",
+      };
+      $("gen-checks").innerHTML = Object.entries(g.checks || {}).map(([k, on]) =>
+        `<div class="check ${on ? 'on' : ''}">${on ? "✓" : "○"} ${labels[k] || k}</div>`
+      ).join("");
+
+      const rewards = g.topReward ? [g.topReward] : [];
+      // filled by dedicated rewards fetch below
+    }
+
+    function renderRewards(data) {
+      const rows = data.opportunities || [];
+      $("rewards-table").innerHTML = rows.length ? rows.slice(0, 10).map(r => `
+        <tr>
+          <td>${r.name || r.asset}</td>
+          <td>${r.chain || r.chainId}</td>
+          <td>${((r.totalApr ?? 0) * 100).toFixed(1)}%</td>
+          <td>$${Math.round(r.tvlUsd || 0).toLocaleString()}</td>
+        </tr>`).join("") : '<tr><td colspan="4" class="empty">Start rewards worker</td></tr>';
+    }
+
+    function renderFunding(data) {
+      const rows = data.signals || [];
+      $("funding-table").innerHTML = rows.length ? rows.slice(0, 8).map(r => `
+        <tr>
+          <td>${r.asset}</td>
+          <td><span class="tag ${Math.abs(r.fundingAprPct) >= 5 ? 'watch' : 'ok'}">${r.fundingAprPct > 0 ? "+" : ""}${(r.fundingAprPct || 0).toFixed(1)}%</span></td>
+          <td class="mono" style="font-size:.72rem">${(r.direction || "").replace(/-/g, " ")}</td>
+          <td>$${Number(r.markPx || 0).toLocaleString()}</td>
+        </tr>`).join("") : '<tr><td colspan="4" class="empty">Start funding worker</td></tr>';
+    }
+
+    function renderOosGates(data) {
+      const gates = data.gates || [];
+      $("oos-table").innerHTML = gates.length ? gates.map(g => `
+        <tr>
+          <td>${g.experiment}<br><span class="mono" style="color:var(--muted)">${g.asset}</span></td>
+          <td><span class="tag ${g.passed ? 'ok' : 'liq'}">${g.passed ? "PASS" : "FAIL"}</span></td>
+          <td>${(g.oos_metrics?.profit_factor ?? 0).toFixed(2)}</td>
+        </tr>`).join("") : '<tr><td colspan="3" class="empty">Run: python run.py oos-gate</td></tr>';
+    }
+
+    function renderStatus(s) {
+      const funded = s.wallet?.funded;
+      const mode = funded ? "Funded · observe only" : "Paper / observe — no capital deployed";
+      $("mode-text").textContent = mode;
+      $("mode-pill").querySelector(".dot").className = funded ? "dot warn" : "dot";
+      $("updated-at").textContent = new Date(s.updatedAt).toLocaleTimeString();
+      $("perp-runs").textContent = s.perpRuns ?? 0;
+      renderWallet(s.wallet || {});
+    }
+
+    async function refresh() {
+      try {
+        const [status, liq, runs, gen, rewards, funding, oos] = await Promise.all([
+          fetchJson("/api/status"),
+          fetchJson("/api/liquidation"),
+          fetchJson("/api/perp/results"),
+          fetchJson("/api/generational"),
+          fetchJson("/api/rewards"),
+          fetchJson("/api/funding"),
+          fetchJson("/api/oos-gates"),
+        ]);
+        perpRuns = runs;
+        renderStatus(status);
+        renderGenerational(gen);
+        renderLiquidation(liq);
+        renderRewards(rewards);
+        renderFunding(funding);
+        renderOosGates(oos);
+        renderPerpTable(runs);
+        renderTabs(runs);
+      } catch (e) {
+        $("mode-text").textContent = "Dashboard server offline — run: python run.py dashboard";
+        $("mode-pill").querySelector(".dot").className = "dot off";
+      }
+    }
+
+    refresh();
+    setInterval(refresh, 30000);
+  </script>
+</body>
+</html>

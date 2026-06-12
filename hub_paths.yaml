@@ -1,0 +1,7 @@
+# Unified income hub — data source paths (sibling projects)
+perp_results: results
+perp_experiments: experiments
+liquidation_watch_logs: ../liquidation-watch/logs
+morpho_bot_logs: ../morpho-blue-liquidation-bot/logs
+morpho_env: ../morpho-blue-liquidation-bot/.env
+burner_wallet: ../morpho-blue-liquidation-bot/.burner-wallet.json

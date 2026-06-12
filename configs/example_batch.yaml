@@ -1,0 +1,22 @@
+# Batch backtest config — run with: python run.py batch --config configs/example_batch.yaml
+defaults:
+  venue: hyperliquid
+  days: 30
+  starting_cash: 10000
+  risk_pct: 0.01
+  max_leverage: 20
+
+runs:
+  - strategy: rsi_mtf
+    asset: BTC
+  - strategy: rsi_mtf
+    asset: ETH
+  - strategy: ema_cross
+    asset: SOL
+    venue: drift
+  - strategy: macd_mtf
+    asset: XRP
+    venue: jupiter
+    params:
+      regime_tf: "4h"
+      trigger_tf: "15m"

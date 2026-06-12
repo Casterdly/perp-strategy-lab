@@ -1,0 +1,5 @@
+pandas>=2.0
+numpy>=1.24
+requests>=2.31
+pyyaml>=6.0
+# Optional (Python <3.14 only): pandas_ta>=0.3.14b
